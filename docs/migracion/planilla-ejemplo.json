@@ -1,0 +1,325 @@
+{
+  "fuente": "Datos FICTICIOS con el formato que lee scripts/import-planilla.ts",
+  "notas": [
+    "weekday: 0=Domingo..6=Sábado",
+    "Nombres, horarios y precios inventados: sirven para los tests y para cargar una demo"
+  ],
+  "profesores": [
+    "Profe Andrea",
+    "Profe Bruno",
+    "Profe Clara",
+    "Profe Damián"
+  ],
+  "series": [
+    {
+      "nombre": "Profe Andrea",
+      "tipo": "CLASE_PARTICULAR",
+      "cancha": 1,
+      "weekday": 1,
+      "desde": "9:00",
+      "hasta": "12:00"
+    },
+    {
+      "nombre": "Profe Andrea",
+      "tipo": "CLASE_PARTICULAR",
+      "cancha": 1,
+      "weekday": 3,
+      "desde": "9:00",
+      "hasta": "12:00"
+    },
+    {
+      "nombre": "Profe Andrea",
+      "tipo": "CLASE_PARTICULAR",
+      "cancha": 1,
+      "weekday": 5,
+      "desde": "9:00",
+      "hasta": "12:00"
+    },
+    {
+      "nombre": "Profe Bruno",
+      "tipo": "CLASE_PARTICULAR",
+      "cancha": 2,
+      "weekday": 2,
+      "desde": "9:00",
+      "hasta": "11:30"
+    },
+    {
+      "nombre": "Profe Bruno",
+      "tipo": "CLASE_PARTICULAR",
+      "cancha": 2,
+      "weekday": 4,
+      "desde": "9:00",
+      "hasta": "11:30"
+    },
+    {
+      "nombre": "Profe Clara",
+      "tipo": "CLASE_PARTICULAR",
+      "cancha": 3,
+      "weekday": 1,
+      "desde": "15:00",
+      "hasta": "17:00"
+    },
+    {
+      "nombre": "Profe Clara",
+      "tipo": "CLASE_PARTICULAR",
+      "cancha": 3,
+      "weekday": 4,
+      "desde": "15:00",
+      "hasta": "17:00"
+    },
+    {
+      "nombre": "Profe Damián",
+      "tipo": "CLASE_PARTICULAR",
+      "cancha": 4,
+      "weekday": 6,
+      "desde": "9:00",
+      "hasta": "12:00"
+    },
+    {
+      "nombre": "grupo de entrenamiento",
+      "tipo": "CLASE_GRUPAL",
+      "cancha": 3,
+      "weekday": 1,
+      "desde": "18:00",
+      "hasta": "19:30"
+    },
+    {
+      "nombre": "grupo de entrenamiento",
+      "tipo": "CLASE_GRUPAL",
+      "cancha": 3,
+      "weekday": 3,
+      "desde": "18:00",
+      "hasta": "19:30"
+    },
+    {
+      "nombre": "escuelita",
+      "tipo": "CLASE_GRUPAL",
+      "cancha": 4,
+      "weekday": 2,
+      "desde": "17:00",
+      "hasta": "18:00"
+    },
+    {
+      "nombre": "escuelita",
+      "tipo": "CLASE_GRUPAL",
+      "cancha": 4,
+      "weekday": 4,
+      "desde": "17:00",
+      "hasta": "18:00"
+    },
+    {
+      "nombre": "Martina Vidal",
+      "tipo": "FIJO",
+      "cancha": 1,
+      "weekday": 1,
+      "desde": "18:00",
+      "hasta": "19:00"
+    },
+    {
+      "nombre": "Joaquín Peralta",
+      "tipo": "FIJO",
+      "cancha": 2,
+      "weekday": 1,
+      "desde": "19:00",
+      "hasta": "20:30"
+    },
+    {
+      "nombre": "Nadia Roldán",
+      "tipo": "FIJO",
+      "cancha": 4,
+      "weekday": 1,
+      "desde": "20:00",
+      "hasta": "21:00"
+    },
+    {
+      "nombre": "Ramiro Cáceres",
+      "tipo": "FIJO",
+      "cancha": 2,
+      "weekday": 1,
+      "desde": "10:00",
+      "hasta": "11:00"
+    },
+    {
+      "nombre": "Inés Quiroga",
+      "tipo": "FIJO",
+      "cancha": 1,
+      "weekday": 2,
+      "desde": "19:00",
+      "hasta": "20:00"
+    },
+    {
+      "nombre": "Hernán Ibarra",
+      "tipo": "FIJO",
+      "cancha": 2,
+      "weekday": 2,
+      "desde": "20:00",
+      "hasta": "21:30"
+    },
+    {
+      "nombre": "Sofía Medina",
+      "tipo": "FIJO",
+      "cancha": 4,
+      "weekday": 2,
+      "desde": "10:00",
+      "hasta": "11:00"
+    },
+    {
+      "nombre": "Bruno Salas",
+      "tipo": "FIJO",
+      "cancha": 1,
+      "weekday": 3,
+      "desde": "19:30",
+      "hasta": "20:30"
+    },
+    {
+      "nombre": "Camila Ríos",
+      "tipo": "FIJO",
+      "cancha": 2,
+      "weekday": 3,
+      "desde": "18:30",
+      "hasta": "19:30"
+    },
+    {
+      "nombre": "Oscar Benítez",
+      "tipo": "FIJO",
+      "cancha": 4,
+      "weekday": 3,
+      "desde": "16:00",
+      "hasta": "17:00"
+    },
+    {
+      "nombre": "Elena Duarte",
+      "tipo": "FIJO",
+      "cancha": 1,
+      "weekday": 4,
+      "desde": "18:00",
+      "hasta": "19:30"
+    },
+    {
+      "nombre": "Tomás Arrieta",
+      "tipo": "FIJO",
+      "cancha": 2,
+      "weekday": 4,
+      "desde": "19:00",
+      "hasta": "20:00"
+    },
+    {
+      "nombre": "Karina Ledesma",
+      "tipo": "FIJO",
+      "cancha": 4,
+      "weekday": 4,
+      "desde": "20:00",
+      "hasta": "21:00"
+    },
+    {
+      "nombre": "Lucas Ferreyra",
+      "tipo": "FIJO",
+      "cancha": 1,
+      "weekday": 5,
+      "desde": "18:00",
+      "hasta": "19:00"
+    },
+    {
+      "nombre": "Paula Gimeno",
+      "tipo": "FIJO",
+      "cancha": 2,
+      "weekday": 5,
+      "desde": "19:00",
+      "hasta": "20:30"
+    },
+    {
+      "nombre": "Walter Ojeda",
+      "tipo": "FIJO",
+      "cancha": 3,
+      "weekday": 5,
+      "desde": "17:00",
+      "hasta": "18:00"
+    },
+    {
+      "nombre": "Valeria Núñez",
+      "tipo": "FIJO",
+      "cancha": 1,
+      "weekday": 6,
+      "desde": "10:00",
+      "hasta": "11:30"
+    },
+    {
+      "nombre": "Diego Funes",
+      "tipo": "FIJO",
+      "cancha": 2,
+      "weekday": 6,
+      "desde": "11:00",
+      "hasta": "12:00"
+    },
+    {
+      "nombre": "Mónica Tapia",
+      "tipo": "FIJO",
+      "cancha": 3,
+      "weekday": 6,
+      "desde": "16:00",
+      "hasta": "17:00"
+    },
+    {
+      "nombre": "Gabriela Soto",
+      "tipo": "FIJO",
+      "cancha": 1,
+      "weekday": 0,
+      "desde": "10:00",
+      "hasta": "11:00"
+    },
+    {
+      "nombre": "Federico Luna",
+      "tipo": "FIJO",
+      "cancha": 2,
+      "weekday": 0,
+      "desde": "11:00",
+      "hasta": "12:30"
+    },
+    {
+      "nombre": "Martina Vidal",
+      "tipo": "FIJO",
+      "cancha": 3,
+      "weekday": 0,
+      "desde": "17:00",
+      "hasta": "18:00"
+    }
+  ],
+  "buffet": [
+    {
+      "item": "agua 500ml",
+      "precio": 1000
+    },
+    {
+      "item": "gaseosa 500ml",
+      "precio": 2000
+    },
+    {
+      "item": "café",
+      "precio": 1500
+    },
+    {
+      "item": "café con leche",
+      "precio": 2000
+    },
+    {
+      "item": "tostado",
+      "precio": 4000
+    },
+    {
+      "item": "alfajor",
+      "precio": 1200
+    },
+    {
+      "item": "barrita de cereal",
+      "precio": 1100
+    },
+    {
+      "item": "tubo de pelotas",
+      "precio": 9000
+    },
+    {
+      "item": "cubregrip",
+      "precio": 3000
+    }
+  ]
+}

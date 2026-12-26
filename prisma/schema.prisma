@@ -1,0 +1,503 @@
+// Organizador de Turnos (Postgres). La regla anti-solapamiento de turnos vive en la migración inicial
+// como una EXCLUDE constraint (Prisma no la expresa en el schema). Las migraciones SQLite de la v1.4
+// quedaron archivadas en docs/migraciones-sqlite.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  username           String   @unique
+  name               String
+  passwordHash       String
+  role               String // ADMIN | RECEPCION
+  active             Boolean  @default(true)
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+
+  bookings          Booking[]
+  payments          Payment[]
+  sales             BuffetSale[]
+  auditLogs         AuditLog[]
+  cashCloses        CashClose[]
+  expenses          Expense[]
+  notificationReads NotificationRead[]
+  notifications     Notification[]
+  slotAlerts        SlotAlert[]
+  dayLights         DayLights[]
+}
+
+model Court {
+  id     String  @id @default(cuid())
+  number Int     @unique
+  name   String
+  active Boolean @default(true)
+
+  bookings Booking[]
+  series   RecurringSeries[]
+}
+
+model OpeningHours {
+  weekday  Int     @id // 0=Domingo … 6=Sábado
+  openMin  Int // 480 = 08:00
+  closeMin Int // 1380 = 23:00 / 1200 = 20:00
+  closed   Boolean @default(false)
+}
+
+model Client {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  isMember  Boolean  @default(false)
+  isCoach   Boolean  @default(false) // es profesor (ficha ligada a un Coach): muestra el distintivo «Profe»
+  notes     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  bookings     Booking[]
+  series       RecurringSeries[]
+  participants BookingParticipant[]
+  roster       SeriesParticipant[]
+  payments     Payment[]
+  buffetSales  BuffetSale[]
+  captainOf    TournamentTeam[]
+
+  @@index([name])
+}
+
+model Coach {
+  id        String  @id @default(cuid())
+  name      String
+  phone     String?
+  active    Boolean @default(true)
+  // Ficha de cliente del profesor: acá se le carga la deuda de las canchas de sus clases.
+  clientId  String?
+  // Sin costo de cancha (ej. los dueños): sus clases particulares quedan en $0.
+  freeCourt Boolean @default(false)
+
+  bookings Booking[]
+  series   RecurringSeries[]
+}
+
+model RecurringSeries {
+  id                String   @id @default(cuid())
+  type              String // FIJO | CLASE_PARTICULAR | CLASE_GRUPAL
+  courtId           String
+  weekday           Int
+  startMin          Int
+  endMin            Int
+  validFrom         String // YYYY-MM-DD
+  validUntil        String? // null = sin fin
+  clientId          String?
+  coachId           String?
+  capacity          Int?
+  price             Int // precio por ocurrencia (snapshot editable por ADMIN)
+  lights            Boolean  @default(false) // con luz (define la tarifa de FIJO)
+  notes             String?
+  billing           String   @default("POR_CLASE") // POR_CLASE | MENSUAL (sólo CLASE_GRUPAL)
+  plan              String? // plan de entrenamiento (1dia | 2dias | 3dias | escuelita | menores)
+  monthlyPrice      Int? // cuota mensual POR ALUMNO si billing = MENSUAL
+  active            Boolean  @default(true)
+  // Grupo de clase al que pertenece (Escuelita, Entrenamiento Intermedio…). Un grupo tiene una serie por
+  // día y cancha; la serie «principal» (isHead) lleva la cuota mensual, el roster de cobro y los pagos.
+  groupId           String?
+  isHead            Boolean  @default(false)
+  // Grupo sin cancha: sólo lleva la cuota mensual y los alumnos; no genera turnos en la grilla.
+  offGrid           Boolean  @default(false)
+  materializedUntil String // hasta qué fecha ya se generaron ocurrencias
+  createdById       String?
+  createdAt         DateTime @default(now())
+
+  court        Court               @relation(fields: [courtId], references: [id])
+  client       Client?             @relation(fields: [clientId], references: [id])
+  coach        Coach?              @relation(fields: [coachId], references: [id])
+  group        ClassGroup?         @relation(fields: [groupId], references: [id])
+  bookings     Booking[]
+  roster       SeriesParticipant[]
+  payments     Payment[]
+  priceChanges SeriesPriceChange[]
+  studentPlans StudentPlanChange[]
+
+  @@index([groupId])
+}
+
+/// Grupo de clases grupales (ej. «Escuelita»): horarios (días × canchas), alumnos del mes y cuota mensual.
+model ClassGroup {
+  id        String   @id @default(cuid())
+  name      String
+  active    Boolean  @default(true)
+  // Días y horarios en texto libre (ej. «Lun, Mié y Vie 18:00–19:30»); no reserva canchas.
+  schedule  String?
+  createdAt DateTime @default(now())
+
+  series RecurringSeries[]
+}
+
+/// Alumnos fijos de una clase grupal recurrente: se copian a cada ocurrencia nueva.
+model SeriesParticipant {
+  id        String   @id @default(cuid())
+  seriesId  String
+  clientId  String
+  createdAt DateTime @default(now())
+
+  series RecurringSeries @relation(fields: [seriesId], references: [id])
+  client Client          @relation(fields: [clientId], references: [id])
+
+  @@unique([seriesId, clientId])
+}
+
+model Booking {
+  id           String   @id @default(cuid())
+  courtId      String
+  date         String // YYYY-MM-DD
+  startMin     Int
+  endMin       Int
+  type         String
+  status       String   @default("CONFIRMADO") // CONFIRMADO | CANCELADO | LIBERADO
+  clientId     String?
+  coachId      String?
+  seriesId     String?
+  tournamentId String?
+  capacity     Int?
+  price        Int // precio total del turno (grupales: por alumno)
+  lights       Boolean  @default(false) // con luz (define la tarifa de DIA/FIJO)
+  notes        String?
+  cancelReason String?
+  label        String? // etiqueta propia del turno (ej. categoría de un bloque de torneo)
+  players      String? // jugadores de un partido de torneo (texto libre)
+  result       String? // resultado de un partido de torneo mensual o de Interparque (ej. «Gómez 6/4 6/4»)
+  teamId       String? // torneo por equipos: el equipo que juega de local
+  awayTeamId   String? // liga: el equipo visitante (también paga el partido)
+  cancelSource String? // USER | SYSTEM (SYSTEM = edición/baja de serie; se puede regenerar)
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  court        Court                @relation(fields: [courtId], references: [id])
+  client       Client?              @relation(fields: [clientId], references: [id])
+  coach        Coach?               @relation(fields: [coachId], references: [id])
+  series       RecurringSeries?     @relation(fields: [seriesId], references: [id])
+  tournament   Tournament?          @relation(fields: [tournamentId], references: [id])
+  team         TournamentTeam?      @relation("HomeTeam", fields: [teamId], references: [id])
+  awayTeam     TournamentTeam?      @relation("AwayTeam", fields: [awayTeamId], references: [id])
+  createdBy    User                 @relation(fields: [createdById], references: [id])
+  participants BookingParticipant[]
+  payments     Payment[]
+
+  @@unique([seriesId, date])
+  @@index([date, courtId])
+  @@index([tournamentId])
+}
+
+model BookingParticipant {
+  id        String @id @default(cuid())
+  bookingId String
+  clientId  String
+
+  booking  Booking   @relation(fields: [bookingId], references: [id])
+  client   Client    @relation(fields: [clientId], references: [id])
+  payments Payment[]
+
+  @@unique([bookingId, clientId])
+}
+
+model Tournament {
+  id        String  @id @default(cuid())
+  name      String
+  kind      String // EQUIPOS | SINGLE | DOBLE
+  startDate String
+  endDate   String
+  entryFee  Int     @default(0)
+  notes     String?
+  color     String? // #RRGGBB para la grilla (opcional)
+  format    String? // MENSUAL | INTERPARQUE | EQUIPOS: torneos cargados desde la grilla (null = alta manual)
+  master    Boolean @default(false) // torneo Master: format MENSUAL con otros precios de inscripción y otro color
+  liga      Boolean @default(false) // liga (ej. Liga de Verano): format EQUIPOS; cada equipo paga inscripción y los dos equipos pagan cada partido
+  status    String  @default("ACTIVO") // ACTIVO | FINALIZADO | CANCELADO
+
+  entries  TournamentEntry[]
+  teams    TournamentTeam[]
+  bookings Booking[]
+}
+
+model TournamentEntry {
+  id           String  @id @default(cuid())
+  tournamentId String
+  name         String
+  contactPhone String?
+  clientIds    String? // JSON opcional con ids de clientes
+  category     String? // categoría del jugador (torneos mensuales)
+  fee          Int? // inscripción de este inscripto; null = la del torneo (equipos: localía según 6 o 4 jugadores)
+  bookingId    String? // equipos: primer bloque del partido al que corresponde esta localía
+
+  // Torneo mensual: una inscripción por jugador y categoría (modalidad + nivel). `fee` ya trae el descuento.
+  modality    String? // SINGLE | DOBLE | DOBLE_MIXTO
+  level       String? // PRIMERA | INTERMEDIA | SEGUNDA | TERCERA
+  pairId      String? // dobles: las dos inscripciones de una pareja comparten este id
+  listPrice   Int? // precio de lista antes del descuento
+  discountPct Int? // descuento aplicado (segunda single en adelante)
+  teamId      String? // equipos: equipo al que corresponde esta localía
+  externalId  String? // importada de la web del club: id del participante (+ ":1"/":2" en dobles); evita duplicar
+  createdAt   DateTime @default(now())
+
+  tournament Tournament      @relation(fields: [tournamentId], references: [id])
+  team       TournamentTeam? @relation(fields: [teamId], references: [id])
+  payments   Payment[]
+
+  @@unique([tournamentId, externalId])
+  @@index([pairId])
+}
+
+/// Equipo de un torneo por equipos (ej. «Caballeros +40 A»): su capitán recibe la deuda de cada localía.
+model TournamentTeam {
+  id           String   @id @default(cuid())
+  tournamentId String
+  name         String
+  nameKey      String // nombre normalizado, para no duplicar equipos
+  category     String?
+  captainId    String
+  teamSize     Int // 6 | 4: define el precio de la localía
+  externalId   String? // importado de la web del club (liga): id del equipo; evita duplicar
+  createdAt    DateTime @default(now())
+
+  tournament   Tournament        @relation(fields: [tournamentId], references: [id])
+  captain      Client            @relation(fields: [captainId], references: [id])
+  entries      TournamentEntry[]
+  bookings     Booking[]         @relation("HomeTeam")
+  awayBookings Booking[]         @relation("AwayTeam")
+
+  @@unique([tournamentId, nameKey])
+  @@unique([tournamentId, externalId])
+}
+
+model Payment {
+  id                String    @id @default(cuid())
+  amount            Int
+  method            String // EFECTIVO | TRANSFERENCIA | MERCADOPAGO
+  bookingId         String?
+  participantId     String?
+  tournamentEntryId String?
+  seriesId          String? // cuota mensual de una serie de clases grupales (con clientId + period)
+  clientId          String? // alumno al que corresponde la cuota mensual
+  period            String? // YYYY-MM
+  paidAt            DateTime  @default(now())
+  createdById       String
+  notes             String?
+  voided            Boolean   @default(false)
+  voidedById        String?
+  voidedAt          DateTime?
+
+  booking         Booking?            @relation(fields: [bookingId], references: [id])
+  participant     BookingParticipant? @relation(fields: [participantId], references: [id])
+  tournamentEntry TournamentEntry?    @relation(fields: [tournamentEntryId], references: [id])
+  series          RecurringSeries?    @relation(fields: [seriesId], references: [id])
+  client          Client?             @relation(fields: [clientId], references: [id])
+  createdBy       User                @relation(fields: [createdById], references: [id])
+
+  @@index([paidAt])
+  @@index([seriesId, clientId, period])
+}
+
+model BuffetSale {
+  id          String    @id @default(cuid())
+  /// Renglones de una misma venta (varios artículos de una vez) comparten este id; null = venta suelta.
+  ticketId    String?
+  item        String
+  quantity    Int
+  unitPrice   Int
+  total       Int // quantity * unitPrice, calculado en servidor
+  method      String? // medio elegido al vender; null si queda "a cuenta" (fiado)
+  createdAt   DateTime  @default(now())
+  createdById String
+  voided      Boolean   @default(false)
+  voidedById  String?
+  voidedAt    DateTime?
+  // Fiado: clientId = a quién se le carga; paid=false mientras no se cobra.
+  // El dinero entra en caja por paidAt/paidMethod (cuando se cobra), nunca por createdAt.
+  clientId    String?
+  paid        Boolean   @default(true)
+  paidAt      DateTime?
+  paidMethod  String?
+  paidById    String?
+
+  createdBy User    @relation(fields: [createdById], references: [id])
+  client    Client? @relation(fields: [clientId], references: [id])
+
+  @@index([createdAt])
+  @@index([paidAt])
+  @@index([clientId, paid])
+  @@index([ticketId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+/// Cierre real de caja de un día (caja general). Cada campo en null = no se corrigió: vale lo automático
+/// (pagos + buffet cobrados ese día). Con valor, es lo que de verdad había/entró ese día en ese medio.
+/// Gasto del club (sale plata). Sólo ADMIN. Nunca se borra: se anula (voided) con auditoría.
+model Expense {
+  id          String    @id @default(cuid())
+  date        String // YYYY-MM-DD (día del club en que se hizo el gasto)
+  concept     String
+  amount      Int // ARS, sin centavos
+  method      String // EFECTIVO | TRANSFERENCIA | MERCADOPAGO
+  category    String // SUELDOS | MERCADERIA_BUFFET | MANTENIMIENTO | SERVICIOS | OTROS
+  createdAt   DateTime  @default(now())
+  createdById String
+  voided      Boolean   @default(false)
+  voidedById  String?
+  voidedAt    DateTime?
+  voidReason  String?
+
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@index([date])
+}
+
+/// Hora en que se prendió la luz de las canchas un día: desde ahí el turno del día y el fijo van con luz.
+model DayLights {
+  date        String   @id // YYYY-MM-DD (día del club)
+  onMin       Int // minuto del día (múltiplo de 30)
+  updatedById String
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User @relation(fields: [updatedById], references: [id])
+}
+
+model CashClose {
+  date              String   @id // YYYY-MM-DD (día del club)
+  realEfectivo      Int?
+  realTransferencia Int?
+  realMercadoPago   Int?
+  notes             String?
+  updatedById       String
+  updatedAt         DateTime @updatedAt
+
+  updatedBy User @relation(fields: [updatedById], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String
+  data      String? // JSON
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+}
+
+/// Límite de intentos de login por usuario+IP (persistente: la app corre en varias instancias).
+/// `failures` es un JSON con los instantes (ms epoch) de los fallos recientes.
+model LoginThrottle {
+  key          String    @id
+  failures     String
+  blockedUntil DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@index([updatedAt])
+}
+
+/// Catálogo del buffet (chips de carga rápida). `uses` ordena por frecuencia.
+model BuffetItem {
+  id        String   @id @default(cuid())
+  key       String   @unique // nombre en minúsculas, para deduplicar
+  name      String
+  unitPrice Int
+  category  String? // ej. Bebidas, Cocina, Galletitas: agrupa el catálogo al editar precios
+  uses      Int      @default(0)
+  active    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+/// Historial de la cuota mensual de una serie: la cuota de un mes es la última con effectiveFrom <= mes.
+model SeriesPriceChange {
+  id            String   @id @default(cuid())
+  seriesId      String
+  effectiveFrom String // YYYY-MM
+  monthlyPrice  Int
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  series RecurringSeries @relation(fields: [seriesId], references: [id])
+
+  @@unique([seriesId, effectiveFrom])
+}
+
+/// Historial de cuántas veces por semana viene cada alumno a un entrenamiento mensual (serie principal
+/// del grupo) y su cuota: la del mes es la última fila con effectiveFrom <= mes. `monthlyPrice` es la
+/// foto del precio del plan (1/2/3 días por semana) al cargarlo; null = paga la cuota del grupo.
+model StudentPlanChange {
+  id            String   @id @default(cuid())
+  seriesId      String
+  clientId      String
+  effectiveFrom String // YYYY-MM
+  timesPerWeek  Int? // 1 | 2 | 3; null = sin frecuencia (cuota del grupo)
+  monthlyPrice  Int?
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  series RecurringSeries @relation(fields: [seriesId], references: [id])
+
+  @@unique([seriesId, clientId, effectiveFrom])
+  @@index([clientId])
+}
+
+/// Aviso dentro de la app para un rol (ej. a la coordinadora de torneos cuando el sistema cancela un
+/// bloque de torneo mensual que llegó al día sin rivales). Cada usuario lo marca leído por su cuenta.
+model Notification {
+  id        String   @id @default(cuid())
+  role      String? // rol destinatario (COORD_TORNEOS) o null si es para un usuario puntual
+  userId    String? // usuario destinatario (alertas de lugar libre)
+  kind      String // TORNEO_SIN_RIVALES | LUGAR_LIBRE
+  message   String
+  bookingId String?
+  date      String? // YYYY-MM-DD del turno al que se refiere
+  createdAt DateTime @default(now())
+
+  reads NotificationRead[]
+  user  User?              @relation(fields: [userId], references: [id])
+
+  @@unique([kind, bookingId])
+  @@index([role, createdAt])
+  @@index([userId, createdAt])
+}
+
+model NotificationRead {
+  notificationId String
+  userId         String
+  readAt         DateTime @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@id([notificationId, userId])
+}
+
+/// Alerta de lugar libre de un usuario: días de la semana y franja que le interesan. Cuando una
+/// cancelación (o un turno que se acorta o se va a otro horario) deja al menos una cancha libre en
+/// cada media hora de la franja, recibe un aviso.
+model SlotAlert {
+  id        String   @id @default(cuid())
+  userId    String
+  weekdays  Int[] // 0=Domingo … 6=Sábado
+  startMin  Int
+  endMin    Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
